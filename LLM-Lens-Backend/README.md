@@ -30,8 +30,7 @@ Run tests:
 uv run python -m pytest -v
 ```
 
-There are 22 pytest-discoverable tests; no provider credential or paid request is
-required. If pytest is unavailable but runtime dependencies are installed,
+The tests run locally without provider credentials. If pytest is unavailable but runtime dependencies are installed,
 `python -m scripts.smoke_test` runs these same zero-fixture test functions
 directly. TestClient may emit a nonfatal Starlette deprecation warning for
 HTTPX on newer versions; the HTTPX provider client remains intentional.
@@ -76,6 +75,7 @@ is no longer available. The provider may change parameter/model availability.
 | --- | --- | --- | --- |
 | GET | /health | No | Liveness and live/demo mode |
 | GET | /models | No | Configured model allowlist and default |
+| GET | /auth/check | X-API-Key | Verify the application key (204 on success, 401 on rejection) |
 | POST | /chat | X-API-Key | Complete response |
 | POST | /chat/stream | X-API-Key | SSE delta, done or error events |
 | POST | /compare | X-API-Key | Parallel requests with shared conversation |

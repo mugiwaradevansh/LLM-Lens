@@ -76,6 +76,16 @@ def test_health_check():
         assert response.json()["status"] == "healthy"
 
 
+def test_app_key_check_uses_the_configured_key_without_generation():
+    for demo in (True, False):
+        with client_for(never_call, demo=demo) as client:
+            assert client.get("/auth/check").status_code == 401
+            assert client.get("/auth/check", headers={"X-API-Key": "demo-local-key"}).status_code == 401
+            response = client.get("/auth/check", headers=HEADERS)
+            assert response.status_code == 204
+            assert not response.content
+
+
 def test_valid_chat():
     with client_for() as client:
         response = client.post("/chat", headers=HEADERS, json=BODY)
@@ -127,6 +137,18 @@ def test_provider_rate_limit():
 def test_provider_error():
     with client_for(lambda request: httpx.Response(500)) as client:
         assert client.post("/chat", headers=HEADERS, json=BODY).status_code == 502
+
+
+def test_provider_key_errors_across_query_routes():
+    with client_for(lambda request: httpx.Response(401, text="private upstream detail")) as client:
+        response = client.post("/chat", headers=HEADERS, json=BODY)
+        assert response.status_code == 502
+        assert "OPENAI_API_KEY" in response.json()["detail"]
+        assert "private upstream detail" not in response.text
+        events = read_events(client.post("/chat/stream", headers=HEADERS, json=BODY))
+        assert events[-1]["error"]["code"] == "provider_auth"
+        comparison = client.post("/compare", headers=HEADERS, json={**BODY, "a": {}, "b": {}}).json()
+        assert all(comparison[side]["error"]["code"] == "provider_auth" for side in ("a", "b"))
 
 
 def test_provider_timeout():
